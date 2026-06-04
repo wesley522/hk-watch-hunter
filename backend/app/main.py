@@ -6,11 +6,12 @@ Main entry point for the API server.
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 import logging
+import os
 
 from backend.config.settings import settings
 from backend.models.database import init_db
+from backend.seed_data import seed_database
 from backend.api import search, listings, dealers, analytics, watchlist
 
 logging.basicConfig(
@@ -23,11 +24,13 @@ logger = logging.getLogger("hk_watch_hunter")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan handler."""
-    logger.info("🚀 HK Watch Hunter starting up...")
+    logger.info("HK Watch Hunter starting up...")
     init_db()
-    logger.info("✅ Database initialized")
+    logger.info("Database initialized")
+    seed_database()
+    logger.info("Seed data loaded")
     yield
-    logger.info("👋 HK Watch Hunter shutting down...")
+    logger.info("HK Watch Hunter shutting down...")
 
 
 app = FastAPI(
@@ -40,10 +43,20 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS
+# CORS — allow all origins for now, restrict in production
+_origins = [
+    "http://localhost:3000",
+    "https://hkwatchhunter.com",
+    "https://hk-watch-hunter.netlify.app",
+    "https://*.netlify.app",
+]
+# In production, also allow the deployed frontend
+if os.environ.get("FRONTEND_URL"):
+    _origins.append(os.environ.get("FRONTEND_URL"))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "https://hkwatchhunter.com"],
+    allow_origins=["*"],  # Open CORS for demo API
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
